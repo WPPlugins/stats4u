@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name:       Stats4U
+ * Plugin Name:       Stats4U – Free Visitor Counter
  * Plugin URI:        https://github.com/LW-IT-Solutions/Stats4U-Wordpress
  * Description:       Puts a Stats4U visitor counter on your site. Paste the code from stats4u.net, choose where it appears and, if you use a consent banner, let it decide when the counter loads.
- * Version:           1.9.1
+ * Version:           1.9.2
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            LW IT Solutions Company
@@ -67,7 +67,7 @@ function stats4u_deaktivieren() {
 }
 
 const STATS4U_OPTION  = 'stats4u_einstellungen';
-const STATS4U_VERSION = '1.9.1';
+const STATS4U_VERSION = '1.9.2';
 /** Das offizielle Zaehlerskript - dasselbe, das der Assistent auf stats4u.net ausgibt. */
 const STATS4U_SKRIPT  = 'https://www.stats4u.net/s4u.js';
 /** Wohin das Feedback-Formular schickt - aus dem Browser, nie vom Server. */
@@ -1008,6 +1008,112 @@ function stats4u_aktionslinks($links) {
     array_unshift($links, '<a href="' . esc_url(admin_url('options-general.php?page=stats4u')) . '">'
                         . esc_html__('Settings', 'stats4u') . '</a>');
     return $links;
+}
+
+// --- Einrichtungshinweis (1.9.2) ---------------------------------------------
+//
+// Nachgestellt 13.12.2026 mit 1.9.1: nach "Aktivieren" zeigte WordPress nur
+// "Plugin activated.", die Seite blieb ohne Zaehler, und die Einrichtung lag
+// unter Einstellungen > Stats4U. In 15 Tagen kam auf stats4u.net kein einziger
+// Abruf einer neuen Nummer (action=wpneu) und kein Rundweg ueber den Assistenten
+// (wpback). Seitdem ein Hinweis auf Dashboard und Pluginliste, solange keine
+// Nummer eingetragen ist, mit drei Wegen:
+//   - "Show a counter now": holt - erst auf Klick, aus dem Browser - eine
+//     Nummer wie der Knopf im Assistenten (hinweis.js) und speichert sie hier
+//     (stats4u_schnellstart). Aussehen und Platz bleiben bei den Vorgaben.
+//   - "Set up step by step": der Assistent.
+//   - "Not now": je Nutzer ausgeblendet (user meta stats4u_einrichten_weg).
+// Keine Weiterleitung nach dem Aktivieren - wordpress.org raet davon ab.
+
+/** Darf und soll der Hinweis hier stehen? Nur fuer Admins, nur Dashboard und Pluginliste. */
+function stats4u_einrichten_bildschirm() {
+    if (!current_user_can('manage_options') || !function_exists('get_current_screen')) { return false; }
+    $screen = get_current_screen();
+    return $screen && in_array($screen->id, array('dashboard', 'plugins'), true);
+}
+
+add_action('admin_notices', 'stats4u_einrichten_hinweis');
+function stats4u_einrichten_hinweis() {
+    if (!stats4u_einrichten_bildschirm()) { return; }
+    $uid = get_current_user_id();
+    $e   = stats4u_einstellungen();
+
+    // Gerade mit "Show a counter now" eingerichtet: einmal bestaetigen.
+    if ($e['id'] !== '' && get_user_meta($uid, 'stats4u_einrichten_fertig', true)) {
+        delete_user_meta($uid, 'stats4u_einrichten_fertig');
+        echo '<div class="notice notice-success"><p>'
+            . esc_html(sprintf(
+                /* translators: %s: counter number */
+                __('Stats4U: your counter is live - counter number %s, below the footer of every page.', 'stats4u'),
+                $e['id']))
+            . ' <a href="' . esc_url(home_url('/')) . '">' . esc_html__('View your site', 'stats4u') . '</a>'
+            . ' &middot; <a href="' . esc_url(stats4u_ansicht_url('assistent')) . '">' . esc_html__('Change design and place', 'stats4u') . '</a>'
+            . '</p></div>';
+        return;
+    }
+    if ($e['id'] !== '' || get_user_meta($uid, 'stats4u_einrichten_weg', true)) { return; }
+
+    $weg = wp_nonce_url(admin_url('admin-post.php?action=stats4u_einrichten_weg'), 'stats4u_einrichten_weg');
+    echo '<div class="notice notice-info stats4u-einrichten">'
+        . '<p><strong>' . esc_html__('Stats4U: your visitor counter is not set up yet.', 'stats4u') . '</strong> '
+        . esc_html__('Nothing is shown on your site until it is.', 'stats4u') . '</p>'
+        . '<p class="stats4u-einrichten-wege">'
+        . '<button type="button" class="button button-primary" id="stats4u_schnell" hidden>' . esc_html__('Show a counter now', 'stats4u') . '</button> '
+        . '<a class="button" href="' . esc_url(stats4u_ansicht_url('assistent')) . '">' . esc_html__('Set up step by step', 'stats4u') . '</a> '
+        . '<a href="' . esc_url($weg) . '">' . esc_html__('Not now', 'stats4u') . '</a></p>'
+        . '<p class="description" id="stats4u_schnell_info" hidden>'
+        . esc_html__('"Show a counter now" gets a free counter number from stats4u.net and shows the counter in the default design below your footer. You can change the design and the place at any time.', 'stats4u')
+        . '</p>'
+        . '<p id="stats4u_schnell_status" role="status" aria-live="polite"></p>'
+        . '<form id="stats4u_schnell_form" method="post" action="' . esc_url(admin_url('admin-post.php')) . '" hidden>'
+        . '<input type="hidden" name="action" value="stats4u_schnellstart">'
+        . '<input type="hidden" name="stats4u_id" value="">'
+        . wp_nonce_field('stats4u_schnellstart', '_wpnonce', true, false)
+        . '</form></div>';
+}
+
+add_action('admin_enqueue_scripts', 'stats4u_einrichten_skript');
+function stats4u_einrichten_skript($seite) {
+    if (!in_array($seite, array('index.php', 'plugins.php'), true) || !current_user_can('manage_options')) { return; }
+    if (stats4u_einstellungen()['id'] !== '' || get_user_meta(get_current_user_id(), 'stats4u_einrichten_weg', true)) { return; }
+    wp_register_script('stats4u-hinweis', plugins_url('hinweis.js', __FILE__), array(), STATS4U_VERSION, true);
+    wp_enqueue_script('stats4u-hinweis');
+    $spr = strtolower(substr(get_user_locale(), 0, 2));
+    wp_add_inline_script('stats4u-hinweis', 'window.stats4uSchnell=' . wp_json_encode(array(
+        'ziel'   => STATS4U_NEUE_NUMMER,
+        'lang'   => in_array($spr, stats4u_sprachen(), true) ? $spr : 'en',
+        'laedt'  => __('Getting a counter number from stats4u.net ...', 'stats4u'),
+        'zu_oft' => __('Too many new numbers from here - please try again in an hour.', 'stats4u'),
+        'netz'   => __('stats4u.net could not be reached. Please try again later.', 'stats4u'),
+    ), JSON_HEX_TAG | JSON_HEX_AMP) . ';', 'before');
+}
+
+add_action('admin_post_stats4u_schnellstart', 'stats4u_schnellstart');
+/** Speichert die Nummer aus "Show a counter now" - nur, solange noch keine eingetragen ist. */
+function stats4u_schnellstart() {
+    stats4u_shop_nur_admin();
+    check_admin_referer('stats4u_schnellstart');
+    $id = isset($_POST['stats4u_id']) ? preg_replace('/[^0-9]/', '', sanitize_text_field(wp_unslash($_POST['stats4u_id']))) : '';
+    $e  = stats4u_einstellungen();
+    if ($id !== '' && strlen($id) <= 12 && $e['id'] === '') {
+        $e['id'] = $id;
+        update_option(STATS4U_OPTION, $e);
+        update_user_meta(get_current_user_id(), 'stats4u_einrichten_fertig', 1);
+    }
+    $zurueck = wp_get_referer();
+    wp_safe_redirect($zurueck ? $zurueck : admin_url('plugins.php'));
+    exit;
+}
+
+add_action('admin_post_stats4u_einrichten_weg', 'stats4u_einrichten_weg');
+/** "Not now": blendet den Hinweis fuer diesen Nutzer aus. */
+function stats4u_einrichten_weg() {
+    stats4u_shop_nur_admin();
+    check_admin_referer('stats4u_einrichten_weg');
+    update_user_meta(get_current_user_id(), 'stats4u_einrichten_weg', 1);
+    $zurueck = wp_get_referer();
+    wp_safe_redirect($zurueck ? $zurueck : admin_url());
+    exit;
 }
 
 add_action('admin_init', 'stats4u_registrieren');

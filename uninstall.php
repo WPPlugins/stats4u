@@ -47,6 +47,9 @@ stats4u_deinstallieren_blog();
 // ausgeblendete Shop-Hinweis.
 delete_metadata('user', 0, 'stats4u_ansicht', '', true);
 delete_metadata('user', 0, 'stats4u_shop_notice', '', true);
+// Seit 1.9.2: Einrichtungshinweis ausgeblendet bzw. gerade eingerichtet.
+delete_metadata('user', 0, 'stats4u_einrichten_weg', '', true);
+delete_metadata('user', 0, 'stats4u_einrichten_fertig', '', true);
 
 // Bei einem Netzwerk steht das Uebrige je Blog.
 if (is_multisite()) {

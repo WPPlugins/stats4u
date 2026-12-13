@@ -1,10 +1,10 @@
-=== Stats4U ===
+=== Stats4U – Free Visitor Counter ===
 Contributors: lwitsolutions
 Tags: counter, visitor counter, hit counter, statistics, consent
 Requires at least: 5.8
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.9.1
+Stable tag: 1.9.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,7 +21,8 @@ choose. See the [Stats4U WordPress setup guide](https://www.stats4u.net/en/guide
   BBCode, Markdown, the script code or just the image address - or only the
   counter number. Design, colors, size and every other setting you chose there
   come along. No counter yet? One button takes you to the free creator on
-  stats4u.net, and a button at its end brings the code back.
+  stats4u.net, and a button at its end brings the code back. Right after
+  activation, "Show a counter now" puts one on your site in one click.
 * **Placed right, with any theme.** Below your theme's footer (the default),
   inside it, at the end of the page, below posts and pages, or fixed in a
   corner - on all pages, only on the front page or only on single posts and
@@ -143,7 +144,9 @@ What is sent and when:
   stats4u.net with the address of this settings page as a parameter
   (`wpback`), so that a button at the end of the creator can bring the code
   back. That address is only used for that button.
-* If you click "Request a new counter number", your browser asks
+* If you click "Request a new counter number" on the settings page, or
+  "Show a counter now" in the notice shown on the Dashboard and the plugin
+  list while no counter is set up, your browser asks
   `https://www.stats4u.net/index.php` (`action=wpneu`) for a free counter
   number, sending only the language of your admin area. Nothing is created
   there until the counter is first seen on your site.
@@ -303,6 +306,10 @@ plugin and removed it again.
 
 == Changelog ==
 
+= 1.9.2 =
+* Setup notice: while no counter is set up, the Dashboard and the plugin list show a notice with "Show a counter now" (gets a free counter number and shows the counter in the default design below the footer), "Set up step by step" and "Not now". Until now, nothing pointed to the setup after activation.
+* Plugin name: "Stats4U – Free Visitor Counter".
+
 = 1.9.1 =
 * Placement and feedback: the radio buttons and the checkbox keep their round or square shape on phones.
 * Your counter: "Create a free counter on stats4u.net" and "Request a new counter number" have space between them when they wrap.
@@ -444,6 +451,9 @@ plugin and removed it again.
 * First release: shortcode, footer, dark mode, settings page.
 
 == Upgrade Notice ==
+
+= 1.9.2 =
+A setup notice while no counter is set up, with a one-click start. Nothing is sent before you click. Your settings are kept.
 
 = 1.9.1 =
 Display fixes on the settings and shop pages and a notice when the chosen consent tool is not active. No change to what is sent. Your settings are kept.
